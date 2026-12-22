@@ -1,0 +1,95 @@
+import 'dart:io';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:image/image.dart' as img;
+import 'package:tflite_flutter/tflite_flutter.dart';
+
+class ClassificationResult {
+  final String label;
+  final double confidence; // 0-100 arası
+
+  ClassificationResult({required this.label, required this.confidence});
+}
+
+class FoodClassifierService {
+  static const String _modelPath = 'assets/food_model.tflite';
+  static const String _labelsPath = 'assets/labels.txt';
+  static const int _inputSize = 224; // senin belirttiğin 224x224
+
+  Interpreter? _interpreter;
+  List<String> _labels = [];
+
+  bool get isReady => _interpreter != null;
+
+  Future<void> loadModel() async {
+    _interpreter = await Interpreter.fromAsset(_modelPath);
+
+    final labelsData = await rootBundle.loadString(_labelsPath);
+    _labels = labelsData
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+  }
+
+  Future<ClassificationResult> classifyImage(File imageFile) async {
+    if (_interpreter == null) {
+      throw StateError('Model henüz yüklenmedi. Önce loadModel() çağır.');
+    }
+
+    // 1) Görseli oku ve 224x224'e resize et
+    final rawImage = img.decodeImage(await imageFile.readAsBytes());
+    if (rawImage == null) throw Exception('Görsel okunamadı');
+
+    final resized = img.copyResize(rawImage, width: _inputSize, height: _inputSize);
+
+    // 2) [1, 224, 224, 3] şeklinde normalize edilmiş (0-1 arası) input oluştur
+    final input = List.generate(
+      1,
+      (_) => List.generate(
+        _inputSize,
+        (y) => List.generate(
+          _inputSize,
+          (x) {
+            final pixel = resized.getPixel(x, y);
+            return [
+              pixel.r / 255.0,
+              pixel.g / 255.0,
+              pixel.b / 255.0,
+            ];
+          },
+        ),
+      ),
+    );
+
+    // 3) Çıktı tensörünü hazırla: [1, num_classes]
+    final outputShape = _interpreter!.getOutputTensor(0).shape;
+    final numClasses = outputShape[1];
+    final output = List.generate(1, (_) => List.filled(numClasses, 0.0));
+
+    // 4) Çıkarımı çalıştır
+    _interpreter!.run(input, output);
+
+    final probabilities = output[0];
+
+    // 5) En yüksek olasılıklı sınıfı bul
+    double maxProb = -1;
+    int maxIndex = 0;
+    for (int i = 0; i < probabilities.length; i++) {
+      if (probabilities[i] > maxProb) {
+        maxProb = probabilities[i];
+        maxIndex = i;
+      }
+    }
+
+    final label = maxIndex < _labels.length ? _labels[maxIndex] : 'Bilinmeyen';
+
+    return ClassificationResult(
+      label: label,
+      confidence: (maxProb * 100).clamp(0, 100),
+    );
+  }
+
+  void dispose() {
+    _interpreter?.close();
+  }
+}

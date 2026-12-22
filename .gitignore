@@ -1,0 +1,23 @@
+# Datasets (excluded due to GitHub size limits)
+CombinedFood/
+dataset/
+
+# Trained model weights (excluded as requested)
+*.keras
+*.tflite
+*.h5
+*.onnx
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

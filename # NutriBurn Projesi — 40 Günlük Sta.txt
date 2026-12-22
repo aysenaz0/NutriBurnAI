@@ -1,0 +1,400 @@
+# NutriBurn Projesi — 40 Günlük Staj Çalışma Planı
+
+Bu belge, NutriBurn (AI destekli kalori/beslenme takip uygulaması) projesi
+kapsamında yapılan **tüm** çalışmaların 40 güne bölünmüş halidir. Her gün için:
+kısa başlık, staj defterine yazılacak açıklama taslağı ve (varsa) alman gereken
+ekran görüntüsü belirtilmiştir.
+
+---
+
+## BÖLÜM 1 — Yapay Zeka Modelinin Geliştirilmesi (Gün 1–10)
+
+### Gün 1 — Proje Planlama ve Teknoloji Araştırması
+**Yapılanlar:** Proje kapsamının belirlenmesi (kamera ile yemek tanıma, kalori/su/
+egzersiz takibi yapan bir mobil uygulama). Kullanılacak teknolojilerin
+araştırılması: Flutter (mobil arayüz), Firebase (kimlik doğrulama ve veritabanı),
+TensorFlow/Keras (görüntü sınıflandırma modeli). Benzer uygulamaların incelenmesi.
+**Ekran görüntüsü:** Gerekmiyor (planlama günü). İstersen not defterindeki
+proje taslağının fotoğrafını ekleyebilirsin.
+
+### Gün 2 — Veri Seti Toplama
+**Yapılanlar:** Model tarafından tanınacak yemek sınıflarının belirlenmesi
+(pizza, hamburger, mantı, baklava). Her sınıf için internetten/kendi
+çekimlerden yemek fotoğrafları toplanması. Toplamda sınıf başına yaklaşık
+350-400 eğitim, 80-100 doğrulama görseli hedeflenmesi.
+**Ekran görüntüsü:** `dataset/` klasör yapısının (train/validation alt
+klasörleri, her sınıf için ayrı klasör) dosya gezgini ekran görüntüsü.
+
+### Gün 3 — Veri Setinin Düzenlenmesi ve Dengelemesi
+**Yapılanlar:** Toplanan görsellerin `dataset/train` ve `dataset/validation`
+altında sınıf bazlı klasörlere ayrılması. Sınıflar arası görsel sayısının
+dengelenmesi (bazı sınıflarda az veri olması ihtimaline karşı).
+**Ekran görüntüsü:** Her sınıf klasöründeki dosya sayısını gösteren bir
+ekran görüntüsü (örn. Windows'ta klasöre sağ tık > Özellikler).
+
+### Gün 4 — Veri Yükleme Kodunun Yazılması
+**Yapılanlar:** Python ortamının (TensorFlow, matplotlib, scikit-learn)
+kurulması. `tf.keras.utils.image_dataset_from_directory` fonksiyonu ile
+eğitim ve doğrulama veri setlerinin koda otomatik olarak yüklenmesi
+(224x224 boyut, 32'lik batch). `veri_yukle()` fonksiyonunun yazılması.
+**Ekran görüntüsü:** Kodun çalıştırılıp `Found XXXX files belonging to N
+classes` şeklindeki terminal çıktısının ekran görüntüsü.
+
+### Gün 5 — Veri Artırma (Data Augmentation)
+**Yapılanlar:** Modelin ezber yapmasını (overfitting) engellemek amacıyla
+`RandomFlip`, `RandomRotation`, `RandomZoom`, `RandomContrast` katmanlarından
+oluşan bir veri artırma bloğunun tasarlanması ve eğitim setine uygulanması.
+Ayrıca EfficientNet'in beklediği piksel formatına dönüştürme
+(`efficientnet.preprocess_input`) adımının veri hattına eklenmesi.
+**Ekran görüntüsü:** Veri artırma sonrası birkaç örnek görselin
+matplotlib ile ekrana bastırılmış hali (istersen kodu genişletip
+`plt.imshow` ile birkaç augmented örnek gösterip görüntüsünü alabilirsin).
+
+### Gün 6 — Sınıf Dengesizliğinin Ele Alınması
+**Yapılanlar:** Veri setindeki sınıflar arası olası dengesizliğin analiz
+edilmesi. `sklearn.utils.class_weight.compute_class_weight` ile "balanced"
+class weight hesaplanması, böylece az örnekli sınıfların eğitim sırasında
+göz ardı edilmesinin önlenmesi.
+**Ekran görüntüsü:** Terminalde yazdırılan `class_names` ve class weight
+sözlüğünün çıktısı.
+
+### Gün 7 — Transfer Learning Mimarisinin Tasarlanması
+**Yapılanlar:** Sıfırdan model eğitmek yerine transfer learning
+yönteminin kullanılması. Google'ın ImageNet üzerinde eğittiği
+`EfficientNetB0` modelinin taban (base) model olarak alınması
+(`include_top=False`, `weights="imagenet"`, `trainable=False`). Üzerine
+`GlobalAveragePooling2D`, `BatchNormalization`, `Dropout`, `Dense(256)`
+ve son olarak `Dense(num_classes, activation="softmax")` katmanlarından
+oluşan özel sınıflandırma başlığının eklenmesi.
+**Ekran görüntüsü:** `model.summary()` çıktısının ekran görüntüsü
+(katman katman mimariyi gösterir, staj defterinde çok işe yarar).
+
+### Gün 8 — Modelin Derlenmesi ve 1. Aşama Eğitimi
+**Yapılanlar:** Modelin `Adam` optimizer (learning rate 0.001) ve
+`sparse_categorical_crossentropy` kayıp fonksiyonu ile derlenmesi.
+`EarlyStopping`, `ModelCheckpoint`, `ReduceLROnPlateau` callback'lerinin
+tanımlanması. Taban model dondurulmuş haldeyken (yalnızca üstteki yeni
+katmanlar eğitilerek) 10 epoch'luk ilk eğitim aşamasının çalıştırılması.
+**Ekran görüntüsü:** Eğitim sırasında her epoch'ta yazdırılan
+loss/accuracy/val_accuracy tablosunun terminal çıktısı.
+
+### Gün 9 — Fine-Tuning (İnce Ayar) Aşaması
+**Yapılanlar:** Taban modelin son 50 katmanının eğitime açılması
+(`base_model.trainable = True`, ilk katmanlar dondurulu kalacak şekilde).
+Çok daha düşük bir öğrenme oranıyla (0.00005) modelin yeniden derlenip
+10 epoch daha eğitilmesi — böylece EfficientNet'in yemek görsellerine
+özgü ince detayları da öğrenmesi sağlandı.
+**Ekran görüntüsü:** Fine-tuning aşamasının terminal çıktısı +
+`%45 → %71 → %76 → %77` şeklinde ilerleyen accuracy değerlerinin
+göründüğü ekran görüntüleri (elindeki bu değerleri burada kullan).
+
+### Gün 10 — Model Performansının Değerlendirilmesi ve Kaydedilmesi
+**Yapılanlar:** İki aşamanın (ilk eğitim + fine-tuning) accuracy/val_accuracy
+grafiklerinin `matplotlib` ile çizdirilmesi. Elde edilen nihai doğrulama
+başarımının (~%77) değerlendirilmesi. Eğitilen modelin `food_model_final.keras`
+adıyla diske kaydedilmesi.
+**Ekran görüntüsü:** `plt.show()` ile açılan Accuracy grafiği (Train vs
+Validation eğrisi) + `SON VAL ACC: ...` terminal çıktısı.
+
+---
+
+## BÖLÜM 2 — Flutter + Firebase Temel Altyapı (Gün 11–20)
+
+### Gün 11 — Modelin TFLite Formatına Dönüştürülmesi
+**Yapılanlar:** Mobil cihazda çalıştırılabilmesi için `.keras` modelinin
+`tf.lite.TFLiteConverter` ile `.tflite` formatına dönüştürülmesi.
+Doğruluğu korumak için quantization kapatılıp giriş/çıkışın float32 olarak
+ayarlanması. `food_model.tflite` ve sınıf isimlerini içeren `labels.txt`
+dosyalarının oluşturulması.
+**Ekran görüntüsü:** Dönüştürme scriptinin `YENİ MODEL HAZIR ✅` çıktısı +
+oluşan `.tflite` dosyasının boyutunu gösteren dosya gezgini görüntüsü.
+
+### Gün 12 — Flutter Projesinin Oluşturulması
+**Yapılanlar:** VS Code üzerinde `flutter create` ile NutriBurn projesinin
+oluşturulması. Gerekli paketlerin (`firebase_core`, `firebase_auth`,
+`cloud_firestore`, `image_picker`, `tflite_flutter`, `image`, `fl_chart`,
+`provider`, `intl` vb.) `pubspec.yaml` dosyasına eklenmesi ve `flutter pub get`
+ile kurulması.
+**Ekran görüntüsü:** `pubspec.yaml` dosyasının VS Code'da açık hali.
+
+### Gün 13 — Firebase Projesinin Bağlanması
+**Yapılanlar:** Firebase Console'da proje oluşturulması. `flutterfire configure`
+komutuyla Flutter projesinin Firebase'e bağlanması, `firebase_options.dart`
+dosyasının otomatik üretilmesi. Authentication'da Email/Password girişinin
+aktif edilmesi.
+**Ekran görüntüsü:** Firebase Console ana sayfası + Authentication >
+Sign-in method ekranı (Email/Password aktif görünmeli).
+
+### Gün 14 — Firestore Veritabanı Yapısının Tasarlanması
+**Yapılanlar:** Veritabanı şemasının planlanması: `users/{uid}` (kişisel
+bilgiler ve hedefler), altında `days/{tarih}` (günlük toplam kalori/su/
+yakılan), onun altında `foods` ve `exercises` alt koleksiyonları. Ayrı bir
+`foods_db` koleksiyonunda besin değerleri veritabanının (kalori, karbonhidrat,
+yağ, protein) oluşturulması.
+**Ekran görüntüsü:** Firestore Console'da koleksiyon yapısının göründüğü
+ekran görüntüsü (users, foods_db vb.).
+
+### Gün 15 — Veri Modellerinin (Model Sınıfları) Yazılması
+**Yapılanlar:** Dart tarafında Firestore verisini temsil eden sınıfların
+yazılması: `AppUser` (kullanıcı bilgileri), `FoodEntry` (yemek girişi),
+`DayEntry` (günlük özet). Firestore'dan okuma/yazma için `fromMap`/`toMap`
+dönüşüm metotlarının eklenmesi.
+**Ekran görüntüsü:** Gerekmiyor (kod dosyası, VS Code görüntüsü istersen
+eklenebilir).
+
+### Gün 16 — Kalori Hedefi Hesaplama Algoritması
+**Yapılanlar:** Mifflin-St Jeor formülüne göre BMR (Bazal Metabolizma
+Hızı) hesaplanması, ardından kullanıcının aktivite seviyesine göre
+çarpanla TDEE (günlük toplam enerji ihtiyacı) hesabının yapılması.
+`CalorieCalculator` yardımcı sınıfının yazılması.
+**Ekran görüntüsü:** Gerekmiyor.
+
+### Gün 17 — Firebase Authentication Servisi
+**Yapılanlar:** `AuthService` sınıfının yazılması: e-posta/şifre ile
+kayıt olma, giriş yapma, çıkış yapma metotları. Kayıt sırasında girilen
+boy/kilo/yaş/cinsiyet/aktivite bilgileriyle otomatik TDEE hesaplanıp
+Firestore'daki kullanıcı dokümanına yazılması.
+**Ekran görüntüsü:** Gerekmiyor.
+
+### Gün 18 — Giriş (Login) Ekranı
+**Yapılanlar:** E-posta/şifre giriş formu, form doğrulama (validation),
+hata mesajlarının Türkçeleştirilmesi (kullanıcı bulunamadı, yanlış şifre
+vb.), kayıt ekranına yönlendirme bağlantısının eklenmesi.
+**Ekran görüntüsü:** Login ekranının telefon/emülatörde çalışan hali.
+
+### Gün 19 — Kayıt (Register) Ekranı
+**Yapılanlar:** Ad, e-posta, şifre, boy, kilo, yaş, cinsiyet ve aktivite
+seviyesi alanlarını içeren kayıt formunun tasarlanması. Kayıt tamamlandığında
+otomatik günlük kalori hedefinin hesaplanıp kullanıcıya atanması.
+**Ekran görüntüsü:** Register ekranının çalışan hali (form doldurulmuş
+haliyle).
+
+### Gün 20 — Ana Ekran (Home) — Günlük Kalori Özeti
+**Yapılanlar:** Kullanıcı giriş yaptıktan sonra karşılaştığı ana ekranın
+tasarlanması. Hedef/alınan/yakılan/net kalori değerlerini gösteren özet
+kartı ve ilerleme çubuğunun (progress bar) eklenmesi. `AuthWrapper` ile
+giriş durumuna göre Login/Home yönlendirmesinin yapılması.
+**Ekran görüntüsü:** Home ekranının kalori kartını gösteren hali.
+
+---
+
+## BÖLÜM 3 — Kamera, Yapay Zeka Entegrasyonu ve Hata Ayıklama (Gün 21–30)
+
+### Gün 21 — Su Takibi Özelliği
+**Yapılanlar:** Home ekranına günlük su tüketimini gösteren kart eklenmesi.
++250 ml / +500 ml butonlarıyla Firestore'daki günlük su miktarının
+artırılması (`FieldValue.increment`).
+**Ekran görüntüsü:** Su takibi kartının çalışan hali.
+
+### Gün 22 — Firestore Servis Katmanının Genişletilmesi
+**Yapılanlar:** Tüm veritabanı işlemlerini tek bir yerden yönetmek için
+`FirestoreService` sınıfının yazılması: günlük veri okuma/yazma, yemek
+ekleme/silme, su/yakılan kalori artırma gibi CRUD metotlarının
+toplanması.
+**Ekran görüntüsü:** Gerekmiyor.
+
+### Gün 23 — TFLite Modelinin Flutter'a Entegrasyonu
+**Yapılanlar:** `FoodClassifierService` sınıfının yazılması: `assets/`
+klasörüne konan `.tflite` modelinin ve `labels.txt`'nin `tflite_flutter`
+paketiyle yüklenmesi, çekilen fotoğrafın 224x224'e ölçeklenip modele
+girdi olarak verilmesi, çıktıdaki en yüksek olasılıklı sınıfın ve güven
+skorunun hesaplanması.
+**Ekran görüntüsü:** `pubspec.yaml`'daki `assets:` tanımı ve `assets/`
+klasöründeki `food_model.tflite`/`labels.txt` dosyalarının görüntüsü.
+
+### Gün 24 — Kamera Ekranı Tasarımı
+**Yapılanlar:** Kullanıcının fotoğraf çekebileceği veya galeriden
+seçebileceği `CameraScreen`'in tasarlanması (`image_picker` paketiyle).
+Seçilen fotoğrafın önizlemesinin ve "Fotoğraf Çek / Galeriden Seç"
+butonlarının eklenmesi.
+**Ekran görüntüsü:** Kamera ekranının boş (fotoğraf seçilmeden önceki)
+hali.
+
+### Gün 25 — Platform Hatası: Web Hedefinde Çalışmama Sorunu
+**Yapılanlar:** İlk testte `tflite_flutter` paketinin `dart:ffi`
+kullandığı, bunun ise web (tarayıcı) hedefinde derlenemediği tespit
+edildi (`Only JS interop members may be 'external'` hatası). Çözüm
+olarak geliştirmenin Android emülatör/gerçek cihaz üzerinden
+yapılmasına karar verildi.
+**Ekran görüntüsü:** Hatanın terminal/VS Code çıktısı (varsa) + sorunun
+çözüldüğü Android emülatöründe uygulamanın açılmış hali.
+
+### Gün 26 — Model Tahmin Hatası: Her Fotoğrafta Aynı Sonuç
+**Yapılanlar:** Uygulamada model her fotoğrafta aynı yemeği tahmin
+etmeye başladı, ancak Python ortamında model doğru çalışıyordu. Sorunun
+kaynağının tespiti için modelin giriş/çıkış tensör tipleri ve ham
+olasılık çıktıları debug edildi.
+**Ekran görüntüsü:** Terminaldeki hatalı (hep aynı sınıfı gösteren)
+tahmin çıktısı.
+
+### Gün 27 — Kök Neden Analizi ve Düzeltme: Çifte Normalizasyon
+**Yapılanlar:** Kök nedenin, `tf.keras.applications.efficientnet.
+preprocess_input` fonksiyonunun aslında "pass-through" (hiçbir şey
+yapmayan) bir fonksiyon olması olduğu bulundu — çünkü EfficientNet
+mimarisi normalizasyonu (Rescaling katmanı) kendi içinde barındırıyor.
+Flutter tarafında görsellerin ayrıca `[-1,1]` aralığına normalize
+edilmesi, modele beklediğinden tamamen farklı bir girdi vermesine
+(çifte normalizasyon) yol açıyordu. Düzeltme: Flutter tarafında hiçbir
+normalizasyon yapılmadan ham 0-255 piksel değerlerinin modele verilmesi.
+**Ekran görüntüsü:** Düzeltme sonrası doğru tahmin yapan uygulamanın
+ekran görüntüsü (örn. "Hamburger %9x eminim" gibi).
+
+### Gün 28 — Besin Veritabanı (foods_db) Entegrasyonu
+**Yapılanlar:** AI'nin tahmin ettiği yemek adının Firestore'daki
+`foods_db` koleksiyonunda aranıp kalori/protein/karbonhidrat/yağ
+bilgilerinin çekilmesi (`getFoodInfo` metodu). Bulunamama durumunda
+kullanıcıya bilgi verilmesi.
+**Ekran görüntüsü:** Firestore Console'da `foods_db` koleksiyonunun
+içeriği (örn. "hamburger" dokümanı).
+
+### Gün 29 — Veri Eşleşme Hatalarının Giderilmesi
+**Yapılanlar:** Koleksiyon adının kodda `food_db`, Firestore'da ise
+`foods_db` olarak farklı yazıldığı tespit edilip düzeltildi. Ayrıca
+alan adlarının (`carb` vb.) kod ile veritabanı arasında farklı
+isimlendirildiği görülüp, birden fazla olası alan adını destekleyen
+esnek bir normalizasyon fonksiyonu (`_normalizeFoodData`) yazıldı.
+**Ekran görüntüsü:** Düzeltme sonrası besin bilgilerinin (kalori/
+protein/karbonhidrat/yağ) doğru şekilde ekranda göründüğü hali.
+
+### Gün 30 — Uçtan Uca Test
+**Yapılanlar:** Gerçek yemek fotoğraflarıyla uygulamanın baştan sona
+test edilmesi: fotoğraf çekme → tahmin → besin bilgisi gösterme →
+Firestore'a kaydetme → Home ekranında güncellenen kalori değerleri.
+**Ekran görüntüsü:** Home ekranında yeni eklenen bir yemeğin listede
+göründüğü ve toplam kalorinin güncellendiği hali.
+
+---
+
+## BÖLÜM 4 — Ek Özellikler, UI/UX ve Profil Yönetimi (Gün 31–40)
+
+### Gün 31 — Manuel Yemek Seçim Ekranı
+**Yapılanlar:** AI tahmini başarısız olduğunda veya güven skoru
+düşük olduğunda kullanıcının `foods_db`'den elle arama yaparak yemek
+seçebilmesi için `FoodSearchScreen`'in geliştirilmesi.
+**Ekran görüntüsü:** Manuel arama ekranında yemek listesinin ve arama
+kutusunun göründüğü hali.
+
+### Gün 32 — Düşük Güven Skoru Kullanıcı Deneyimi
+**Yapılanlar:** Güven skoru %70'in altında olduğunda kartın turuncu
+renkte vurgulanması ve kullanıcıya "Yanlışsa elle düzelt" seçeneğinin
+sunulması. Görsel okunamadığında da manuel seçime yönlendirme
+eklenmesi.
+**Ekran görüntüsü:** Düşük güven skorlu bir tahminin turuncu uyarıyla
+göründüğü ekran.
+
+### Gün 33 — Egzersiz Önerisi Algoritması
+**Yapılanlar:** MET (Metabolic Equivalent of Task) tabanlı kalori
+yakım formülünün (`kcal/dk = MET × 3.5 × kilo / 200`) araştırılıp
+`ExerciseSuggester` sınıfında uygulanması. Yürüyüş, koşu, bisiklet,
+yüzme, ağırlık antrenmanı ve ip atlama için MET değerlerinin
+belirlenmesi.
+**Ekran görüntüsü:** Gerekmiyor.
+
+### Gün 34 — Egzersiz Önerisi Kartının Entegrasyonu
+**Yapılanlar:** Yemek eklendiğinde, o öğünün kalorisini dengelemek
+için önerilen egzersiz sürelerinin (dakika cinsinden) kamera ekranında
+kart halinde gösterilmesi.
+**Ekran görüntüsü:** "Bu öğünü dengelemek için" kartının, farklı
+egzersiz türleri ve sürelerle göründüğü hali.
+
+### Gün 35 — Kullanıcı Dostu İsimlendirme ve UI İyileştirmeleri
+**Yapılanlar:** `foods_db`'ye `displayName` (örn. "manti" → "Mantı")
+ve `servingInfo` (porsiyon açıklaması) alanlarının eklenmesi ve
+uygulamanın bu alanları önceliklendirerek göstermesi. Ayrıca açık gri
+renkli metinlerin okunabilirlik için koyulaştırılması gibi küçük
+arayüz düzeltmeleri.
+**Ekran görüntüsü:** "Mantı" gibi düzgün Türkçe isimle ve porsiyon
+bilgisiyle görünen sonuç kartı.
+
+### Gün 36 — Bağımsız "Egzersizlerim" Ekranı
+**Yapılanlar:** Sadece yemek eklerken değil, kullanıcının istediği an
+bağımsız olarak egzersiz kaydedebileceği bir ekranın geliştirilmesi.
+Egzersiz türü seçilip süre girildiğinde MET formülüyle ters hesap
+yapılarak (`caloriesBurned`) yakılan kalorinin hesaplanması ve günün
+toplam yakılan kalorisine eklenmesi. Günün egzersiz geçmişinin
+listelenip silinebilmesi.
+**Ekran görüntüsü:** Egzersizlerim ekranı — hem egzersiz seçim
+listesi hem de "Bugün Yakılanlar" bölümü görünecek şekilde.
+
+### Gün 37 — Profil Ekranı: Bilgi Düzenleme
+**Yapılanlar:** Kullanıcının boy/kilo/yaş/aktivite seviyesini sonradan
+güncelleyebileceği bir Profil ekranının geliştirilmesi. Bilgiler
+değiştirildiğinde günlük kalori hedefinin otomatik olarak yeniden
+hesaplanması.
+**Ekran görüntüsü:** Profil ekranındaki bilgi düzenleme formu.
+
+### Gün 38 — Profil Ekranı: Şifre Değiştirme
+**Yapılanlar:** Firebase Authentication'ın güvenlik gereksinimi
+(yeniden kimlik doğrulama - reauthentication) araştırılıp,
+kullanıcının mevcut şifresini girerek yeni şifre belirleyebileceği
+`changePassword` akışının geliştirilmesi.
+**Ekran görüntüsü:** Şifre değiştirme formu ve başarılı işlem sonrası
+mesaj.
+
+### Gün 39 — "Geçmişim" Ekranı ve Navigasyon İyileştirmeleri
+**Yapılanlar:** Son 7 günün alınan/yakılan kalori ve su tüketimi
+özetini listeleyen `HistoryScreen`'in geliştirilmesi. Ana ekrana
+profil ikonunun ve egzersiz kartının eklenerek navigasyonun
+sadeleştirilmesi.
+**Ekran görüntüsü:** Geçmişim ekranındaki son 7 günün listesi.
+
+### Gün 40 — Genel Test, Değerlendirme ve Sonuç
+**Yapılanlar:** Uygulamanın uçtan uca (kayıt → giriş → yemek ekleme →
+egzersiz ekleme → profil güncelleme → geçmiş görüntüleme) tekrar test
+edilmesi, küçük hataların giderilmesi. Projenin genel değerlendirmesi
+ve ileride eklenmesi planlanan ama staj süresinde tamamlanamayan
+özelliklerin (gün sonu yapay zeka yorumu, rozet/başarı sistemi,
+haftalık grafik ekranı, Firestore güvenlik kurallarının sıkılaştırılması,
+su hedefinin kullanıcı tarafından özelleştirilmesi) not edilmesi.
+**Ekran görüntüsü:** Uygulamanın tüm ana ekranlarının (Login, Home,
+Kamera, Egzersizlerim, Profil, Geçmişim) yer aldığı bir kolaj/genel
+görünüm.
+
+---
+
+## Ekran Görüntüsü Kontrol Listesi (Özet)
+
+| Gün | Ne için ekran görüntüsü lazım |
+|---|---|
+| 2 | dataset klasör yapısı |
+| 4 | veri yükleme terminal çıktısı |
+| 6 | class_weight çıktısı |
+| 7 | model.summary() |
+| 8 | 1. aşama eğitim çıktısı |
+| 9 | fine-tuning + %45→%71→%76→%77 doğruluk değerleri |
+| 10 | accuracy grafiği + final val_acc |
+| 11 | TFLite dönüştürme çıktısı |
+| 12 | pubspec.yaml |
+| 13 | Firebase Console + Authentication ayarı |
+| 14 | Firestore koleksiyon yapısı |
+| 18 | Login ekranı |
+| 19 | Register ekranı |
+| 20 | Home ekranı (kalori kartı) |
+| 21 | Su takibi kartı |
+| 23 | assets klasörü / pubspec assets tanımı |
+| 24 | Kamera ekranı (boş hali) |
+| 25 | Web hatası + Android'de çalışan hali |
+| 26 | Hatalı (hep aynı sonucu veren) tahmin |
+| 27 | Düzeltme sonrası doğru tahmin |
+| 28 | foods_db içeriği (Firestore Console) |
+| 29 | Düzeltme sonrası besin bilgisi doğru görünüyor |
+| 30 | Home ekranında güncellenen kalori |
+| 31 | Manuel arama ekranı |
+| 32 | Düşük güven skoru uyarısı |
+| 34 | Egzersiz önerisi kartı |
+| 35 | "Mantı" + servingInfo görünen kart |
+| 36 | Egzersizlerim ekranı |
+| 37 | Profil - bilgi düzenleme |
+| 38 | Profil - şifre değiştirme |
+| 39 | Geçmişim ekranı |
+| 40 | Genel görünüm / kolaj |
+
+---
+
+## Not
+Bu plan, projenin gerçekte yapıldığı sırayı ve içeriğini birebir yansıtır;
+hiçbir adım atlanmamıştır. Kendi okulunun staj defteri şablonundaki
+"Haftalık Çalışma Çizelgesi" sayfalarına bu tabloyu haftalara bölerek
+(Gün 1-5 → 1. Hafta, Gün 6-10 → 2. Hafta şeklinde) aktarabilirsin. Her
+günün "Yapılanlar" kısmını staj defterindeki açıklama sayfasına, kendi
+cümlelerinle biraz daha uzatarak yazman daha doğal görünür.
